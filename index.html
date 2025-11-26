@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta NFC-e - Scanner QR Code</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        #video-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #video {
+            width: 100%;
+            display: block;
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin: 10px 5px;
+            font-weight: 600;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-success {
+            background: #28a745;
+        }
+
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .url-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+
+        .url-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .captcha-container {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .captcha-image {
+            max-width: 100%;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .captcha-input {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            text-align: center;
+            letter-spacing: 3px;
+            width: 200px;
+            margin: 0 auto;
+            display: block;
+        }
+
+        .captcha-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .products-container {
+            margin-top: 30px;
+        }
+
+        .product-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .product-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .product-details {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #dc3545;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #28a745;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        #scanner-status {
+            text-align: center;
+            margin: 10px 0;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        /* Modal de Debug */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal.hidden {
+            display: none;
+        }
+
+        .modal:not(.hidden) {
+            display: block;
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            margin: 5% auto;
+            padding: 0;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 900px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .modal-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px 10px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .close-modal {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 20px;
+        }
+
+        .close-modal:hover {
+            opacity: 0.7;
+        }
+
+        .modal-body {
+            padding: 20px;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        #debug-info {
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #e7f3ff;
+            border-left: 4px solid #2196F3;
+            border-radius: 4px;
+        }
+
+        #debug-info strong {
+            color: #1976D2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📱 Consulta NFC-e - Scanner QR Code</h1>
+
+        <!-- Seção de Scanner QR Code -->
+        <div class="section">
+            <div class="section-title">1. Escanear QR Code</div>
+            <div id="video-container" class="hidden">
+                <video id="video" autoplay playsinline></video>
+                <canvas id="canvas"></canvas>
+            </div>
+            <div id="scanner-status"></div>
+            <div class="controls">
+                <button class="btn" id="start-scanner">Iniciar Scanner</button>
+                <button class="btn btn-secondary hidden" id="stop-scanner">Parar Scanner</button>
+            </div>
+            <div style="margin-top: 15px;">
+                <input type="text" class="url-input" id="url-input" 
+                       placeholder="Ou cole a URL da NFC-e aqui manualmente">
+                <button class="btn btn-success" id="process-url">Processar URL</button>
+            </div>
+        </div>
+
+        <!-- Seção de Captcha -->
+        <div class="section hidden" id="captcha-section">
+            <div class="section-title">2. Preencher Captcha</div>
+            <div class="captcha-container">
+                <img id="captcha-image" class="captcha-image" alt="Captcha">
+                <input type="text" class="captcha-input" id="captcha-input" 
+                       placeholder="Digite o captcha" maxlength="6">
+                <button class="btn btn-success" id="submit-captcha" style="margin-top: 15px;">
+                    Consultar NFC-e
+                </button>
+            </div>
+        </div>
+
+        <!-- Seção de Loading -->
+        <div class="loading hidden" id="loading">Processando...</div>
+
+        <!-- Seção de Erro -->
+        <div class="error hidden" id="error"></div>
+
+        <!-- Seção de Produtos -->
+        <div class="section hidden" id="products-section">
+            <div class="section-title">3. Produtos da NFC-e</div>
+            <div class="products-container" id="products-container"></div>
+            <button class="btn btn-secondary" id="show-debug" style="margin-top: 20px;">🔍 Ver Debug HTML</button>
+        </div>
+    </div>
+
+    <!-- Modal de Debug -->
+    <div id="debug-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Debug - HTML Retornado</h2>
+                <span class="close-modal" id="close-debug">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div id="debug-info"></div>
+                <pre id="debug-html" style="background: #f4f4f4; padding: 15px; border-radius: 5px; overflow: auto; max-height: 500px; font-size: 12px; white-space: pre-wrap; word-wrap: break-word;"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <script>
+        const API_URL = 'http://localhost:5000';
+
+        let stream = null;
+        let scanning = false;
+
+        // Elementos do DOM
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const videoContainer = document.getElementById('video-container');
+        const startBtn = document.getElementById('start-scanner');
+        const stopBtn = document.getElementById('stop-scanner');
+        const urlInput = document.getElementById('url-input');
+        const processUrlBtn = document.getElementById('process-url');
+        const captchaSection = document.getElementById('captcha-section');
+        const captchaImage = document.getElementById('captcha-image');
+        const captchaInput = document.getElementById('captcha-input');
+        const submitCaptchaBtn = document.getElementById('submit-captcha');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        const productsSection = document.getElementById('products-section');
+        const productsContainer = document.getElementById('products-container');
+        const scannerStatus = document.getElementById('scanner-status');
+        const showDebugBtn = document.getElementById('show-debug');
+        const debugModal = document.getElementById('debug-modal');
+        const closeDebugBtn = document.getElementById('close-debug');
+        const debugInfo = document.getElementById('debug-info');
+        const debugHtml = document.getElementById('debug-html');
+        
+        // Variável para armazenar dados de debug
+        let lastDebugData = null;
+        // Variável para armazenar cookies da sessão
+        let sessionCookies = {};
+
+        // Iniciar scanner
+        startBtn.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment' }
+                });
+                video.srcObject = stream;
+                videoContainer.classList.remove('hidden');
+                startBtn.classList.add('hidden');
+                stopBtn.classList.remove('hidden');
+                scanning = true;
+                scannerStatus.textContent = 'Posicione o QR Code na frente da câmera';
+                scanQRCode();
+            } catch (err) {
+                showError('Erro ao acessar a câmera: ' + err.message);
+            }
+        });
+
+        // Parar scanner
+        stopBtn.addEventListener('click', () => {
+            stopScanner();
+        });
+
+        function stopScanner() {
+            scanning = false;
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            videoContainer.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+            stopBtn.classList.add('hidden');
+            scannerStatus.textContent = '';
+        }
+
+        // Escanear QR Code
+        function scanQRCode() {
+            if (!scanning) return;
+
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                canvas.height = video.videoHeight;
+                canvas.width = video.videoWidth;
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+                if (code) {
+                    scannerStatus.textContent = 'QR Code detectado!';
+                    stopScanner();
+                    processNFCeURL(code.data);
+                }
+            }
+
+            requestAnimationFrame(scanQRCode);
+        }
+
+        // Processar URL manualmente
+        processUrlBtn.addEventListener('click', () => {
+            const url = urlInput.value.trim();
+            if (url) {
+                processNFCeURL(url);
+            } else {
+                showError('Por favor, insira uma URL válida');
+            }
+        });
+
+        // Processar URL da NFC-e
+        async function processNFCeURL(url) {
+            try {
+                showLoading('Carregando dados da NFC-e...');
+                hideError();
+
+                const response = await fetch(`${API_URL}/api/get-captcha`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url: url })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                // Armazenar cookies da sessão e dados do formulário
+                if (data.session_cookies) {
+                    sessionCookies = data.session_cookies;
+                }
+                
+                // Armazenar dados do formulário para usar na submissão
+                window.captchaFormData = data.form_data || {};
+                window.captchaFormAction = data.form_action || '';
+                window.captchaInputName = data.captcha_input_name || 'sefin_response';
+                
+                // Exibir captcha
+                captchaImage.src = `data:image/png;base64,${data.captcha_image}`;
+                captchaSection.classList.remove('hidden');
+                captchaInput.value = '';
+                captchaInput.focus();
+                hideLoading();
+
+            } catch (err) {
+                showError('Erro ao processar URL: ' + err.message);
+                hideLoading();
+            }
+        }
+
+        // Submeter captcha
+        submitCaptchaBtn.addEventListener('click', async () => {
+            const captchaValue = captchaInput.value.trim();
+            if (!captchaValue) {
+                showError('Por favor, preencha o captcha');
+                return;
+            }
+
+            try {
+                showLoading('Consultando NFC-e...');
+                hideError();
+
+                const url = urlInput.value.trim();
+                
+                const response = await fetch(`${API_URL}/api/get-products`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        url: url,
+                        captcha: captchaValue,
+                        session_cookies: sessionCookies,  // Usar cookies armazenados
+                        form_data: window.captchaFormData || {},  // Dados do formulário
+                        form_action: window.captchaFormAction || '',  // Action do formulário
+                        captcha_input_name: window.captchaInputName || 'sefin_response'  // Nome do campo
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    hideLoading();
+                    return;
+                }
+
+                // Armazenar dados de debug
+                lastDebugData = data;
+                
+                // Exibir produtos
+                displayProducts(data.products);
+                hideLoading();
+                
+                // Sempre mostrar botão de debug
+                showDebugBtn.style.display = 'block';
+                productsSection.classList.remove('hidden');
+
+            } catch (err) {
+                showError('Erro ao consultar NFC-e: ' + err.message);
+                hideLoading();
+            }
+        });
+
+        // Exibir produtos
+        function displayProducts(products) {
+            if (!products || products.length === 0) {
+                productsContainer.innerHTML = '<div class="error">Nenhum produto encontrado</div>';
+                productsSection.classList.remove('hidden');
+                return;
+            }
+
+            productsContainer.innerHTML = products.map((product, index) => `
+                <div class="product-item">
+                    <div class="product-name">${index + 1}. ${product.name || 'Produto sem nome'}</div>
+                    <div class="product-details">
+                        ${product.code ? `<strong>Código:</strong> ${product.code} | ` : ''}
+                        ${product.quantity ? `<strong>Quantidade:</strong> ${product.quantity} ` : ''}
+                        ${product.unit ? `(${product.unit})` : ''}
+                        ${product.unit_value ? `| <strong>Valor Unitário:</strong> R$ ${parseFloat(product.unit_value).toFixed(2).replace('.', ',')} ` : ''}
+                        ${product.total_value ? `| <strong>Total:</strong> R$ ${parseFloat(product.total_value).toFixed(2).replace('.', ',')}` : ''}
+                    </div>
+                </div>
+            `).join('');
+
+            productsSection.classList.remove('hidden');
+        }
+
+        // Funções auxiliares
+        function showLoading(message) {
+            loading.textContent = message;
+            loading.classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            loading.classList.add('hidden');
+        }
+
+        function showError(message) {
+            error.textContent = message;
+            error.classList.remove('hidden');
+        }
+
+        function hideError() {
+            error.classList.add('hidden');
+        }
+
+        // Permitir Enter no input de captcha
+        captchaInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                submitCaptchaBtn.click();
+            }
+        });
+
+        // Mostrar modal de debug
+        showDebugBtn.addEventListener('click', () => {
+            if (lastDebugData) {
+                // Informações de debug
+                let debugText = '<strong>Informações de Debug:</strong><br>';
+                
+                if (lastDebugData.debug) {
+                    debugText += `Tabelas encontradas: ${lastDebugData.debug.tables_found || 0}<br>`;
+                    debugText += `Tabela tabResult encontrada: ${lastDebugData.debug.tabResult_found ? 'Sim' : 'Não'}<br>`;
+                    debugText += `Linhas com Item encontradas: ${lastDebugData.debug.item_rows_found || 0}<br>`;
+                    
+                    if (lastDebugData.debug.table_ids) {
+                        debugText += `IDs das tabelas: ${lastDebugData.debug.table_ids.join(', ')}<br>`;
+                    }
+                    
+                    if (lastDebugData.debug.tabResult_row_ids) {
+                        debugText += `IDs das linhas na tabResult: ${lastDebugData.debug.tabResult_row_ids.join(', ')}<br>`;
+                    }
+                    
+                    if (lastDebugData.debug.first_row_id) {
+                        debugText += `ID da primeira linha: ${lastDebugData.debug.first_row_id}<br>`;
+                    }
+                    
+                    if (lastDebugData.debug.first_row_spans) {
+                        debugText += `Spans na primeira linha: ${lastDebugData.debug.first_row_spans}<br>`;
+                    }
+                }
+                
+                if (lastDebugData.error) {
+                    debugText += `<br><strong style="color: red;">Erro:</strong> ${lastDebugData.error}<br>`;
+                }
+                
+                debugInfo.innerHTML = debugText;
+                
+                // HTML completo
+                if (lastDebugData.html_preview) {
+                    // Se for muito grande, mostrar apenas uma parte inicial
+                    const htmlText = lastDebugData.html_preview;
+                    if (htmlText.length > 50000) {
+                        debugHtml.textContent = htmlText.substring(0, 50000) + '\n\n... (HTML truncado, tamanho total: ' + htmlText.length + ' caracteres)';
+                    } else {
+                        debugHtml.textContent = htmlText;
+                    }
+                } else {
+                    debugHtml.textContent = 'HTML não disponível';
+                }
+                
+                debugModal.classList.remove('hidden');
+            }
+        });
+
+        // Fechar modal
+        closeDebugBtn.addEventListener('click', () => {
+            debugModal.classList.add('hidden');
+        });
+
+        // Fechar modal ao clicar fora
+        window.addEventListener('click', (e) => {
+            if (e.target === debugModal) {
+                debugModal.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
+
